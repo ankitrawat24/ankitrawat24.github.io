@@ -269,30 +269,42 @@ if (current === "contact" && SITE.email) {
 // ===== 4. 3D EFFECTS (no need to edit) =====
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const mouse = { x: 0, y: 0 };
+// Phones and tablets get a lighter version of the 3D effects
+const lite = matchMedia("(max-width: 860px), (pointer: coarse)").matches;
+let scrolledAt = -1000;
+addEventListener("scroll", () => { scrolledAt = performance.now(); }, { passive: true });
 addEventListener("pointermove", e => {
   mouse.x = e.clientX / innerWidth - 0.5;
   mouse.y = e.clientY / innerHeight - 0.5;
 });
 
-// Runs a drawing about 30 times a second while it is on the screen
+// Runs a drawing again and again while it is on the screen.
+// It slows down by itself on slow devices, and rests on phones while you scroll.
 function animate(canvas, draw) {
   const ctx = canvas.getContext("2d");
-  let visible = true, last = 0;
+  const sharp = Math.min(devicePixelRatio || 1, lite ? 1.5 : 2);
+  let visible = false, last = 0, cost = 0;
   function frame(time) {
-    const ratio = Math.min(devicePixelRatio || 1, 2);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-      canvas.width = Math.round(w * ratio);
-      canvas.height = Math.round(h * ratio);
+    if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) {
+      canvas.width = Math.round(w * sharp);
+      canvas.height = Math.round(h * sharp);
     }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
     ctx.clearRect(0, 0, w, h);
     draw(ctx, w, h, time / 1000);
   }
   function loop(time) {
     if (!canvas.isConnected) return; // the card was removed
-    if (visible && time - last > 30) { last = time; frame(time); }
+    const gap = Math.min(Math.max(lite ? 45 : 30, cost * 5), 250);
+    const scrolling = lite && last && time - scrolledAt < 150;
+    if (visible && !scrolling && time - last > gap) {
+      last = time;
+      const start = performance.now();
+      frame(time);
+      cost += (performance.now() - start - cost) * 0.2;
+    }
     requestAnimationFrame(loop);
   }
   if (calm) {
@@ -307,7 +319,7 @@ function animate(canvas, draw) {
 // Home page: glowing 3D line chart. It is decoration, not real data.
 function lineChart3d(canvas) {
   const colors = ["47,95,190", "46,125,232", "60,170,245", "56,214,232", "150,212,255"];
-  const dots = Array.from({ length: 60 }, (_, i) => ({ x: (i * 7.3) % 30 - 15, z: (i * 3.7) % 10 - 5, s: (i * 0.37) % 1 }));
+  const dots = Array.from({ length: lite ? 24 : 60 }, (_, i) => ({ x: (i * 7.3) % 30 - 15, z: (i * 3.7) % 10 - 5, s: (i * 0.37) % 1 }));
   let turn = 0, lean = 0;
 
   animate(canvas, (ctx, w, h, t) => {
@@ -339,16 +351,16 @@ function lineChart3d(canvas) {
     // Lines, from the back to the front
     colors.forEach((color, n) => {
       const z = 3.6 - n * 1.8, line = [];
-      for (let x = -18; x <= 18; x += 0.3) line.push(place(x, Math.max(height(n, x), 0.05), z));
+      for (let x = lite ? -9 : -18; x <= (lite ? 9 : 18); x += 0.3) line.push(place(x, Math.max(height(n, x), 0.05), z));
       const top = Math.min(...line.map(p => p[1]));
       const fill = ctx.createLinearGradient(0, top, 0, base);
       fill.addColorStop(0, `rgba(${color},.34)`);
       fill.addColorStop(1, `rgba(${color},.02)`);
-      path([...line, place(18, 0, z), place(-18, 0, z)]);
+      path([...line, place(lite ? 9 : 18, 0, z), place(lite ? -9 : -18, 0, z)]);
       ctx.fillStyle = fill;
       ctx.fill();
       ctx.lineJoin = "round";
-      for (const [size, alpha] of [[12, 0.09], [6, 0.18], [2.4, 1]]) { // wide soft strokes make the glow
+      for (const [size, alpha] of lite ? [[7, 0.18], [2.4, 1]] : [[12, 0.09], [6, 0.18], [2.4, 1]]) { // wide soft strokes make the glow
         path(line);
         ctx.lineWidth = size;
         ctx.strokeStyle = `rgba(${color},${alpha})`;
@@ -361,7 +373,7 @@ function lineChart3d(canvas) {
         ctx.fillStyle = style;
         ctx.fill();
       };
-      for (let x = -16; x <= 16; x += 2) { dot(x, 4.5, `rgb(${color})`); dot(x, 2, "#0b1220"); }
+      for (let x = lite ? -8 : -16; x <= (lite ? 8 : 16); x += 2) { dot(x, 4.5, `rgb(${color})`); dot(x, 2, "#0b1220"); }
       const run = (t * 2.6 + n * 7) % 36 - 18; // bright point running along the line
       dot(run, 14, `rgba(${color},.25)`);
       dot(run, 4.5, "#fff");
@@ -396,6 +408,7 @@ function prism(outline, near, far, color, marks = [], move = p => p) {
   ];
 }
 function lathe(profile, color, move = p => p, parts = 30) { // round shapes
+  if (lite) parts = Math.min(parts, 20);
   const faces = [], at = ([r, y], i) => move([r * Math.cos(i / parts * 2 * Math.PI), y, r * Math.sin(i / parts * 2 * Math.PI)]);
   for (let k = 0; k < profile.length - 1; k++) {
     for (let i = 0; i < parts; i++) {
@@ -404,8 +417,9 @@ function lathe(profile, color, move = p => p, parts = 30) { // round shapes
   }
   return faces;
 }
+const BALL = lite ? 11 : 22;
 const ball = (x, y, z, r, color) =>
-  lathe(Array.from({ length: 23 }, (_, i) => [r * Math.sin(i / 22 * Math.PI), -r * Math.cos(i / 22 * Math.PI)]), color, p => [p[0] + x, p[1] + y, p[2] + z], 40);
+  lathe(Array.from({ length: BALL + 1 }, (_, i) => [r * Math.sin(i / BALL * Math.PI), -r * Math.cos(i / BALL * Math.PI)]), color, p => [p[0] + x, p[1] + y, p[2] + z], 40);
 const rect = (x, y, w, h, r = 0.02) => { // rounded rectangle around the point x, y
   const points = [];
   [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]].forEach(([sx, sy, from]) => {

@@ -86,6 +86,7 @@ dd { color: var(--muted); }
 
 /* Projects */
 .project-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+#uploadButton:empty { display: none; }
 .btn svg { width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2; }
 #projectList { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .filters button { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; }
