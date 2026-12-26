@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ankit Singh Rawat | MIS Executive & Aspiring Data Analyst</title>
+  <meta name="description" content="Portfolio of Ankit Singh Rawat, an MIS Executive working with sales, purchase and inventory reports, and an aspiring Data Analyst based in India.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="index">
+  <header class="header" id="header"></header>
+  <main>
+    <section class="hero" id="home">
+      <canvas class="field" data-chart="lines" aria-hidden="true"></canvas>
+      <div class="wrap hero-grid">
+        <div>
+          <div class="photo" id="photo">Photo<br>coming soon</div>
+          <h1>Hi, I'm Ankit Singh Rawat</h1>
+          <p class="role">MIS Executive | Aspiring Data Analyst</p>
+          <p class="lead">I work with business data, MIS reporting, sales and purchase reports, and inventory information. I am passionate about transforming raw data into meaningful insights that support better business decisions.</p>
+          <div class="row">
+            <a class="btn" href="projects.html">View My Projects</a>
+            <a class="btn line" href="resume.html" data-resume="download">Download Resume</a>
+            <a class="btn line" href="contact.html">Contact Me</a>
+          </div>
+          <div class="row social" data-social></div>
+        </div>
+
+        <div class="sheet">
+          <p class="formula"><i>fx</i> =REPORT(raw_data, clean, summarise)</p>
+          <table>
+            <caption>Reports I prepare</caption>
+            <thead><tr><th>Report</th><th>What it helps answer</th></tr></thead>
+            <tbody>
+              <tr><td>Daily sales</td><td>What was sold today?</td></tr>
+              <tr><td>Purchase</td><td>What was bought?</td></tr>
+              <tr><td>Stock and inventory</td><td>What is available now?</td></tr>
+              <tr><td>Excel dashboard</td><td>What needs attention?</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data cleaning demo (sample data is in script.js) -->
+    <section id="demo">
+      <div class="wrap">
+        <h2>From messy data to a clear answer</h2>
+        <p class="lead">Data cleaning is part of my daily work. Press the button to see what it does. This is sample data.</p>
+        <button type="button" class="btn" id="demoButton">Clean the data</button>
+        <div class="demo">
+          <div class="demo-table">
+            <table>
+              <thead><tr><th>Date</th><th>Product</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+              <tbody id="demoRows"></tbody>
+            </table>
+          </div>
+          <div class="demo-result" id="demoResult" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="footer"></footer>
+  <script src="script.js"></script>
+</body>
+</html>

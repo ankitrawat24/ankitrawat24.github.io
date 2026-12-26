@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skills | Ankit Singh Rawat</title>
+  <meta name="description" content="Skills of Ankit Singh Rawat: Microsoft Excel at work, and SQL, Power BI and Python in progress.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="skills">
+  <header class="header" id="header"></header>
+  <main>
+    <section id="skills">
+      <div class="wrap">
+        <div class="page-head">
+          <h1>Skills & Technologies</h1>
+          <canvas data-chart="skills" aria-hidden="true"></canvas>
+        </div>
+        <div class="grid">
+          <article class="card skill">
+            <canvas data-chart="excel" aria-hidden="true"></canvas>
+            <span class="tag work">Used at work</span>
+            <h3>Microsoft Excel</h3>
+            <ul><li>MIS Reporting</li><li>Excel Dashboards</li><li>Data Cleaning</li><li>Data Analysis</li><li>Advanced Excel Formulas</li></ul>
+          </article>
+          <article class="card skill">
+            <canvas data-chart="sql" aria-hidden="true"></canvas>
+            <span class="tag">Currently learning</span>
+            <h3>SQL</h3>
+            <ul><li>SQL Fundamentals</li><li>PostgreSQL</li><li>Data Retrieval</li><li>Joins and Aggregations</li></ul>
+          </article>
+          <article class="card skill">
+            <canvas data-chart="powerbi" aria-hidden="true"></canvas>
+            <span class="tag">Currently learning</span>
+            <h3>Power BI</h3>
+            <ul><li>Data Visualization</li><li>Dashboard Development</li><li>Business Reporting</li></ul>
+          </article>
+          <article class="card skill">
+            <canvas data-chart="python" aria-hidden="true"></canvas>
+            <span class="tag">Currently learning</span>
+            <h3>Python</h3>
+            <ul><li>Python Fundamentals</li><li>Data Analysis</li><li>Automation</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- One question in four tools (text is in script.js) -->
+    <section id="tools">
+      <div class="wrap">
+        <h2>One question, four tools</h2>
+        <p class="lead">Which product has the highest sales? Choose a tool to see how it finds the answer. This is sample data.</p>
+        <div class="row filters" id="toolTabs" aria-label="Choose a tool"></div>
+        <div class="demo">
+          <div class="code"><p class="formula" id="toolFile"></p><pre id="toolCode"></pre></div>
+          <div class="demo-result" id="toolResult"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer id="footer"></footer>
+  <script src="script.js"></script>
+</body>
+</html>
