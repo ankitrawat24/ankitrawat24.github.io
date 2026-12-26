@@ -271,49 +271,73 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const mouse = { x: 0, y: 0 };
 // Phones and tablets get a lighter version of the 3D effects
 const lite = matchMedia("(max-width: 860px), (pointer: coarse)").matches;
-let scrolledAt = -1000;
-addEventListener("scroll", () => { scrolledAt = performance.now(); }, { passive: true });
+
 addEventListener("pointermove", e => {
   mouse.x = e.clientX / innerWidth - 0.5;
   mouse.y = e.clientY / innerHeight - 0.5;
 });
 
-// Runs a drawing again and again while it is on the screen.
-// It slows down by itself on slow devices, and rests on phones while you scroll.
+// Draws every 3D effect that is on the screen, on every screen refresh.
+// If the device cannot keep up, it draws on every 2nd or 3rd refresh instead.
+const scenes = [];
+const pace = { skip: 1, count: 0, frames: 0, time: 0, cost: 0, last: 0, before: 0, fixed: false };
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const gap = now - pace.last;
+  pace.last = now;
+  if (++pace.count % pace.skip === 0) {
+    const start = performance.now();
+    for (let i = scenes.length - 1; i >= 0; i--) {
+      if (!scenes[i].canvas.isConnected) scenes.splice(i, 1); // the card was removed
+      else if (scenes[i].visible) scenes[i].frame(now);
+    }
+    pace.cost += performance.now() - start;
+  }
+  if (gap > 200) return; // the tab was in the background
+  pace.frames++;
+  pace.time += gap;
+  if (pace.time < 800) return;
+
+  const speed = pace.time / pace.frames, cost = pace.cost / (pace.frames / pace.skip);
+  if (pace.before && speed > pace.before * 0.8) { // drawing less did not help, so go back
+    pace.skip = 1;
+    pace.fixed = true;
+  }
+  pace.before = 0;
+  if (cost > speed * pace.skip * 0.55 && pace.skip < 3) pace.skip++;
+  else if (!pace.fixed && speed > 24 && pace.skip < 3) { pace.before = speed; pace.skip++; }
+  pace.frames = pace.time = pace.cost = 0;
+}
+
 function animate(canvas, draw) {
   const ctx = canvas.getContext("2d");
-  const sharp = Math.min(devicePixelRatio || 1, lite ? 1.5 : 2);
-  let visible = false, last = 0, cost = 0;
+  const sharp = Math.min(devicePixelRatio || 1, lite && canvas.dataset.chart === "lines" ? 1.5 : 2);
+  let w = 0, h = 0;
+  function measure() {
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = Math.round(w * sharp);
+    canvas.height = Math.round(h * sharp);
+  }
   function frame(time) {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) {
-      canvas.width = Math.round(w * sharp);
-      canvas.height = Math.round(h * sharp);
-    }
     ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
     ctx.clearRect(0, 0, w, h);
     draw(ctx, w, h, time / 1000);
   }
-  function loop(time) {
-    if (!canvas.isConnected) return; // the card was removed
-    const gap = Math.min(Math.max(lite ? 45 : 30, cost * 5), 250);
-    const scrolling = lite && last && time - scrolledAt < 150;
-    if (visible && !scrolling && time - last > gap) {
-      last = time;
-      const start = performance.now();
-      frame(time);
-      cost += (performance.now() - start - cost) * 0.2;
-    }
-    requestAnimationFrame(loop);
-  }
-  if (calm) {
-    frame(3000);
-    addEventListener("resize", () => frame(3000));
-  } else {
-    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
-    requestAnimationFrame(loop);
-  }
+  measure();
+  const scene = { canvas, frame, visible: false };
+  new ResizeObserver(() => {
+    if (canvas.clientWidth === w && canvas.clientHeight === h && !calm) return;
+    measure();
+    frame(calm ? 3000 : performance.now());
+  }).observe(canvas);
+  if (calm) return frame(3000);
+  new IntersectionObserver(([entry]) => { scene.visible = entry.isIntersecting; }, { rootMargin: "60px" }).observe(canvas);
+  frame(performance.now());
+  scenes.push(scene);
+  if (scenes.length === 1 && !pace.last) { pace.last = performance.now(); requestAnimationFrame(tick); }
 }
 
 // Home page: glowing 3D line chart. It is decoration, not real data.
@@ -604,8 +628,24 @@ const OBJECTS = {
   ]
 };
 
+// Finds the centre of a face and the direction it looks in
+function measureFace(face) {
+  const p = face.points, n = [0, 0, 0], c = [0, 0, 0];
+  p.forEach((a, i) => {
+    const b = p[(i + 1) % p.length];
+    n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+    n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+    n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    for (let k = 0; k < 3; k++) c[k] += a[k] / p.length;
+  });
+  const size = Math.hypot(...n) || 1;
+  face.normal = n.map(v => v / size);
+  face.center = c;
+}
+
 function object3d(canvas, build) {
   let turn = 0, lean = 0;
+  const still = build.length ? null : build(); // shapes that never change are made once
   animate(canvas, (ctx, w, h, t) => {
     turn += (mouse.x - turn) * 0.08;
     lean += (mouse.y - lean) * 0.08;
@@ -616,10 +656,12 @@ function object3d(canvas, build) {
       const x1 = x * ca - z * sa, z1 = x * sa + z * ca;
       return [x1, y * ct + z1 * st, z1 * ct - y * st];
     };
-    const screen = ([x, y, z]) => [w / 2 + x * zoom / (z + 10), h * 0.5 + bob - y * zoom / (z + 10)];
     const paint = (points, color, shade) => {
       ctx.beginPath();
-      points.map(screen).forEach(p => ctx.lineTo(p[0], p[1]));
+      for (const point of points) {
+        const p = rotate(point), near = zoom / (p[2] + 10);
+        ctx.lineTo(w / 2 + p[0] * near, h * 0.5 + bob - p[1] * near);
+      }
       ctx.closePath();
       ctx.fillStyle = ctx.strokeStyle = `rgb(${color.map(v => Math.min(255, v * shade) | 0)})`;
       ctx.fill();
@@ -627,23 +669,20 @@ function object3d(canvas, build) {
     };
     ctx.lineWidth = 0.7;
     ctx.lineJoin = "round";
-    for (const shape of build(t)) {
-      shape.map(face => {
-        const p = face.points.map(rotate), n = [0, 0, 0], c = [0, 0, 0];
-        p.forEach((a, i) => {
-          const b = p[(i + 1) % p.length];
-          n[0] += (a[1] - b[1]) * (a[2] + b[2]);
-          n[1] += (a[2] - b[2]) * (a[0] + b[0]);
-          n[2] += (a[0] - b[0]) * (a[1] + b[1]);
-          for (let k = 0; k < 3; k++) c[k] += a[k] / p.length;
-        });
-        const size = Math.hypot(...n) || 1;
-        return { face, p, depth: c[2], seen: n[0] * c[0] + n[1] * c[1] + n[2] * (c[2] + 10) < 0, light: (-0.3 * n[0] + 0.55 * n[1] - 0.78 * n[2]) / size };
-      }).filter(f => f.seen).sort((a, b) => b.depth - a.depth).forEach(({ face, p, light }) => {
+    for (const shape of still || build(t)) {
+      const seen = [];
+      for (const face of shape) {
+        if (!face.normal) measureFace(face);
+        const n = rotate(face.normal), c = rotate(face.center);
+        if (n[0] * c[0] + n[1] * c[1] + n[2] * (c[2] + 10) >= 0) continue; // the side that faces away
+        seen.push({ face, depth: c[2], light: -0.3 * n[0] + 0.55 * n[1] - 0.78 * n[2] });
+      }
+      seen.sort((a, b) => b.depth - a.depth);
+      for (const { face, light } of seen) {
         const shade = 0.58 + 0.5 * Math.max(0, light);
-        paint(p, face.color, shade);
-        face.marks.forEach(m => paint(m.points.map(rotate), m.color, shade));
-      });
+        paint(face.points, face.color, shade);
+        for (const m of face.marks) paint(m.points, m.color, shade);
+      }
     }
   });
 }
